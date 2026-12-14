@@ -85,5 +85,5 @@ Server setup is described step by step in [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
 
 ---
 
-Built by **Michael Johnson · Icon Solutions** — electrical engineer and Python developer.
+Built by **Biruk Lopiso Adore · Icon Solutions** — electrical engineer and Python developer.
 GitHub: [@BIRUKLOPISO](https://github.com/BIRUKLOPISO)
