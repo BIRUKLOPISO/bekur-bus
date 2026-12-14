@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block title %}{% tr "ሪፖርት" %} · {% tr "በኩር ባስ" %}{% endblock %}
+{% block content %}
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.top form{display:flex;gap:8px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 26px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.2;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.net{background:var(--sun);color:#fff}.kpi.net span{color:#fff}
+.kpi.warn b{color:#8a6100}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:6px}
+th{text-align:start;color:var(--mut);font-weight:600;font-size:14px;border-bottom:2px solid var(--line);padding:8px}
+td{padding:8px;border-bottom:1px solid var(--line)}
+.num{text-align:end;white-space:nowrap}
+tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.scroll{overflow-x:auto}
+h3{margin:26px 0 6px}
+.log{font-size:14px}
+.prices input{max-width:9em;text-align:end}
+</style>
+
+<div class="top">
+  <h2 style="margin:0">{% tr "የዕለት ሪፖርት" %} · {{ day|ethdate:lang }} <span class="note">({{ day|date:"d M Y" }})</span></h2>
+  <form method="get">
+    <label style="margin:0">{% tr "የሽያጭ ቀን" %}<input type="date" name="date" value="{{ day|date:'Y-m-d' }}"></label>
+    <button type="submit">{% tr "አሳይ" %}</button>
+  </form>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><b>{{ overall.count }}</b><span>{% tr "የተሸጡ ትኬቶች" %}</span></div>
+  <div class="kpi"><b>{{ overall.cash|birr:lang }}</b><span>{% tr "በጥሬ ገንዘብ የገባ" %}</span></div>
+  <div class="kpi"><b>{{ overall.transfer|birr:lang }}</b><span>{% tr "በዝውውር የገባ (የተረጋገጠ)" %}</span></div>
+  <div class="kpi"><b>{{ overall.refund|birr:lang }}</b><span>{% tr "የተመለሰ ገንዘብ" %}</span></div>
+  <div class="kpi net"><b>{{ overall.net|birr:lang }}</b><span>{% tr "የተጣራ ገቢ" %}</span></div>
+  <div class="kpi warn"><b>{{ pending_count_day }} · {{ pending_amount_day|birr:lang }}</b><span>{% tr "ያልተረጋገጠ ዝውውር" %} ({% tr "በዚህ ቀን ከተሸጡት" %})</span></div>
+</div>
+
+<h3>{% tr "በቅርንጫፍ" %}</h3>
+<div class="scroll"><table>
+  <thead><tr><th>{% tr "ቅርንጫፍ" %}</th><th class="num">{% tr "ትኬቶች" %}</th><th class="num">{% tr "ጥሬ ገንዘብ" %}</th><th class="num">{% tr "ዝውውር" %}</th><th class="num">{% tr "ተመላሽ" %}</th><th class="num">{% tr "የተጣራ" %}</th></tr></thead>
+  <tbody>
+  {% for r in by_branch %}
+    <tr><td>{{ r.branch|bname:lang }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.cash|birr:lang }}</td><td class="num">{{ r.transfer|birr:lang }}</td><td class="num">{{ r.refund|birr:lang }}</td><td class="num"><b>{{ r.net|birr:lang }}</b></td></tr>
+  {% endfor %}
+    <tr class="sum"><td>{% tr "ጠቅላላ" %}</td><td class="num">{{ overall.count }}</td><td class="num">{{ overall.cash|birr:lang }}</td><td class="num">{{ overall.transfer|birr:lang }}</td><td class="num">{{ overall.refund|birr:lang }}</td><td class="num">{{ overall.net|birr:lang }}</td></tr>
+  </tbody>
+</table></div>
+
+<h3>{% tr "በሰራተኛ" %}</h3>
+<div class="scroll"><table>
+  <thead><tr><th>{% tr "ሰራተኛ" %}</th><th class="num">{% tr "ትኬቶች" %}</th><th class="num">{% tr "ጥሬ ገንዘብ" %}</th><th class="num">{% tr "ዝውውር" %}</th><th class="num">{% tr "ተመላሽ" %}</th><th class="num">{% tr "የተጣራ" %}</th></tr></thead>
+  <tbody>
+  {% for r in by_staff %}
+    <tr><td>{{ r.user|staffname:lang }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.cash|birr:lang }}</td><td class="num">{{ r.transfer|birr:lang }}</td><td class="num">{{ r.refund|birr:lang }}</td><td class="num"><b>{{ r.net|birr:lang }}</b></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="note">{% tr "ገንዘብ የሚቆጠረው ስራውን በሰራው ሰው ነው፦ ሽያጭ በሸጠው፣ ዝውውር ባረጋገጠው፣ ተመላሽ በመለሰው።" %}</p>
+
+{% endblock %}

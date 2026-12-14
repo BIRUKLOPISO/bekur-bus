@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block title %}{% tr "ትኬት ሰርዝ" %} · {% tr "በኩር ባስ" %}{% endblock %}
+{% block content %}
+<style>
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:8px;color:var(--ink);font-weight:400;cursor:pointer}
+.opt input{width:20px;min-height:20px;margin-top:3px}
+.opt.off{opacity:.5;cursor:not-allowed}
+button.danger{background:var(--red);border-color:var(--red);color:#fff}
+.ferr{color:var(--red);font-size:14px;font-weight:600;margin-top:4px}
+</style>
+
+<div class="panel" style="max-width:520px;margin:0 auto">
+  <h2 style="margin-top:0">{% tr "ትኬት ሰርዝ" %}፦ {{ t.receipt_label }}</h2>
+  <p>{{ t.passenger_name }} · {{ t.phone }}<br>
+     {{ t.route|routename:lang }} · {{ t.travel_date|ethdate:lang }} · {{ t.departure|deplabel:lang }} · {% tr "ወንበር" %} <b>{{ t.seat }}</b></p>
+
+  <form method="post">
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="err">{{ e|tr:lang }}</p>{% endfor %}
+    <label class="opt"><input type="radio" name="cancel_type" value="cancel_only" {% if form.cancel_type.value != "refund" %}checked{% endif %}>
+      <span><b>{% tr "መሰረዝ ብቻ" %}</b><br><span class="note">{% tr "ገንዘብ አይመለስም።" %}</span></span></label>
+    <label class="opt {% if not can_refund %}off{% endif %}"><input type="radio" name="cancel_type" value="refund" {% if not can_refund %}disabled{% endif %} {% if form.cancel_type.value == "refund" %}checked{% endif %}>
+      <span><b>{% tr "ተሳፋሪው አይጓዝም" %} — {{ refund_amount|birr:lang }} {% tr "ይመለሳል" %}</b><br>
+      <span class="note">{% if can_refund %}{% tr "ገንዘቡን ለተሳፋሪው ይስጡ።" %}{% else %}{% tr "ክፍያው ስላልተረጋገጠ ገንዘብ አይመለስም።" %}{% endif %}</span></span></label>
+    {% for e in form.cancel_type.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+
+    <label style="margin-top:12px">{% tr "ምክንያት" %}
+      <input name="reason" value="{{ form.reason.value|default:'' }}" required autocomplete="off">
+      {% for e in form.reason.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+    </label>
+
+    <p class="note">{% tr "ከተሰረዘ በኋላ ወንበሩ ወዲያውኑ ለሽያጭ ይመለሳል። ማን እንደሰረዘው ይመዘገባል።" %}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="danger" type="submit">{% tr "ትኬቱን ሰርዝ" %}</button>
+      <a href="{% url 'ticket_detail' t.id %}" style="display:inline-flex;align-items:center;padding:0 18px">{% tr "ተመለስ" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

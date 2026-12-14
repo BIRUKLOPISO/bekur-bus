@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block title %}{% tr "ትኬት ሽያጭ" %} · {% tr "በኩር ባስ" %}{% endblock %}
+{% block content %}
+<style>
+[hidden]{display:none!important}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"a b" "c b";gap:20px 28px;align-items:start}
+.da{grid-area:a}.db{grid-area:b}.dc{grid-area:c}
+@media(max-width:900px){.desk{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c"}}
+.step{margin-bottom:16px}.step>b{display:block;margin-bottom:6px;font-size:15px;color:var(--mut)}
+.edate{font-size:15px;color:var(--mut);margin-top:4px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg a,.seg span{flex:1 1 0;min-width:9em;display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;text-align:center}
+.seg a.on,.seg input:checked+span{background:var(--sun);border-color:var(--sun);color:#fff}
+.seg a.gone{opacity:.5}
+.seg label{flex:1 1 0;min-width:9em;margin:0;display:flex}
+.seg label span{cursor:pointer}
+.seg input,.seat input{position:absolute;opacity:0;width:1px;height:1px}
+.coach{margin:0 auto;max-width:340px;border:2px solid var(--line);border-radius:44px 44px 14px 14px;padding:16px 14px 14px;background:#fff}
+.cab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:10px}
+.cab b{color:var(--ink)}
+.seats{display:grid;grid-template-columns:1fr 1fr .5fr 1fr 1fr;gap:6px}
+.back{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.seat{display:block;margin:0}
+.seat span{display:grid;place-items:center;min-height:40px;border-radius:9px 9px 5px 5px;border:1px solid var(--line);background:var(--card);font-weight:600;color:var(--ink);cursor:pointer}
+.seat input:checked+span{background:var(--tick);border-color:#c9a000}
+.seat input:focus-visible+span,.seg input:focus-visible+span{outline:3px solid var(--tick);outline-offset:2px}
+.seat.paid span{background:var(--line);color:var(--mut);cursor:not-allowed}
+.seat.pending span{background:#f3dfa5;cursor:not-allowed}
+.seat input:disabled+span{cursor:not-allowed}
+.door{grid-column:4/6;display:grid;place-items:center;font-size:12px;color:var(--mut);border:1px dashed var(--line);border-radius:8px}
+.legend{display:flex;gap:14px;justify-content:center;font-size:14px;color:var(--mut);flex-wrap:wrap;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:5px;border:1px solid var(--line)}
+.total{display:flex;justify-content:space-between;align-items:end;margin-bottom:14px}
+.total b{font-size:34px;line-height:1}
+.empty{padding:20px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px}
+.ferr{color:var(--red);font-size:14px;font-weight:600;margin-top:4px}
+</style>
+
+{% if setup_missing %}
+  <p class="empty">{% tr "መስመር ወይም የመነሻ ሰዓት አልተመዘገበም።" %} <code>python manage.py load_initial_data</code> {% tr "ያሂዱ።" %}</p>
+{% else %}
+<div class="desk">
+  <div class="da">
+    <form method="get" class="step">
+      <b>{% tr "ቀን" %}</b>
+      <input type="date" id="date" name="date" value="{{ travel_date|date:'Y-m-d' }}" min="{{ today|date:'Y-m-d' }}">
+      <input type="hidden" name="route" value="{{ route.id }}">
+      <input type="hidden" name="departure" value="{{ departure.id }}">
+      <div class="edate">{{ travel_date|ethdate:lang }} · {{ travel_date|date:"d M Y" }}</div>
+    </form>
+    <div class="step"><b>{% tr "መስመር" %}</b>
+      <div class="seg">{% for r in route_links %}<a href="{{ r.url }}" class="{% if r.on %}on{% endif %}">{{ r.obj|routename:lang }}</a>{% endfor %}</div>
+    </div>
+    <div class="step"><b>{% tr "የመነሻ ሰዓት" %}</b>
+      <div class="seg">{% for d in departure_links %}<a href="{{ d.url }}" class="{% if d.on %}on{% endif %} {% if d.gone %}gone{% endif %}">{{ d.obj|deplabel:lang }}</a>{% endfor %}</div>
+    </div>
+  </div>
+
+  <div class="db">
+    <div class="coach">
+      <div class="cab"><span>{% tr "ሾፌር" %}</span><b>{{ free_count }} {% tr "ባዶ ወንበር" %}</b></div>
+      <div class="seats">
+        {% for row in rows %}{% for c in row %}
+          {% if c.kind == "seat" %}
+            <label class="seat {{ c.status }}"><input type="radio" name="seat" value="{{ c.n }}" form="sale" {% if c.status != "free" or departed %}disabled{% endif %} {% if c.n == selected_seat and c.status == "free" %}checked{% endif %}><span>{{ c.n }}</span></label>
+          {% elif c.kind == "door" %}<span class="door">{% tr "በር" %}</span>
+          {% else %}<span></span>{% endif %}
+        {% endfor %}{% endfor %}
+        <div class="back">
+          {% for c in back %}
+            <label class="seat {{ c.status }}"><input type="radio" name="seat" value="{{ c.n }}" form="sale" {% if c.status != "free" or departed %}disabled{% endif %} {% if c.n == selected_seat and c.status == "free" %}checked{% endif %}><span>{{ c.n }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i></i>{% tr "ባዶ" %}</span><span><i style="background:var(--tick)"></i>{% tr "የተመረጠ" %}</span>
+      <span><i style="background:#f3dfa5"></i>{% tr "ክፍያ ያልተረጋገጠ" %}</span><span><i style="background:var(--line)"></i>{% tr "ተከፍሏል" %}</span>
+    </div>
+    <p style="text-align:center;margin-top:14px"><a href="{{ manifest_url }}" target="_blank" style="font-weight:600;color:var(--sun)">{% tr "የተሳፋሪ ዝርዝር" %} (PDF) {% tr "ክፈት" %}</a></p>
+  </div>
+
+  <div class="dc panel">
+    {% if departed %}
+      <p class="empty">{% tr "አውቶቡሱ ተነስቷል፤ ሽያጭ ተዘግቷል።" %}</p>
+    {% else %}
+    <form method="post" id="sale">
+      {% csrf_token %}
+      <div class="total">
+        <div><div class="note">{% tr "ወንበር" %}</div><b id="seatno">{{ selected_seat|default:"—" }}</b></div>
+        <div style="text-align:end"><div class="note">{% tr "የሚከፈል" %}</div><b>{{ route.price|birr:lang }}</b></div>
+      </div>
+      {% for e in form.non_field_errors %}<p class="err">{{ e|tr:lang }}</p>{% endfor %}
+      {% for e in form.seat.errors %}<p class="err">{{ e|tr:lang }}</p>{% endfor %}
+      <label>{% tr "የደረሰኝ ቁጥር" %}
+        <input name="receipt_number" value="{{ form.receipt_number.value|default:'' }}" required autocomplete="off" style="font-weight:700;letter-spacing:.03em">
+        {% for e in form.receipt_number.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+      </label>
+      <label>{% tr "የተሳፋሪ ሙሉ ስም" %}
+        <input name="passenger_name" value="{{ form.passenger_name.value|default:'' }}" required autocomplete="off">
+        {% for e in form.passenger_name.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+      </label>
+      <label>{% tr "ስልክ ቁጥር" %}
+        <input name="phone" type="tel" inputmode="tel" placeholder="09…" value="{{ form.phone.value|default:'' }}" required>
+        {% for e in form.phone.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+      </label>
+      <div style="margin-bottom:12px"><b class="note">{% tr "የክፍያ ዘዴ" %}</b>
+        <div class="seg" style="margin-top:4px">
+          <label><input type="radio" name="payment_method" value="cash" {% if payment_method == "cash" %}checked{% endif %}><span>{% tr "ጥሬ ገንዘብ" %}</span></label>
+          <label><input type="radio" name="payment_method" value="transfer" {% if payment_method == "transfer" %}checked{% endif %}><span>{% tr "የኦንላይን ዝውውር" %}</span></label>
+        </div>
+      </div>
+      <label id="refbox">{% tr "የዝውውር ማረጋገጫ ቁጥር" %}
+        <input name="transfer_reference" value="{{ form.transfer_reference.value|default:'' }}" autocomplete="off">
+        {% for e in form.transfer_reference.errors %}<div class="ferr">{{ e|tr:lang }}</div>{% endfor %}
+      </label>
+      <button class="pri" type="submit" style="width:100%">{% tr "ትኬት ቁረጥ" %}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+{
+  const ref = document.getElementById("refbox");
+  const showRef = () => {
+    const m = document.querySelector("input[name=payment_method]:checked");
+    if (ref) ref.hidden = !(m && m.value === "transfer");
+  };
+  document.querySelectorAll("input[name=payment_method]").forEach(i => i.addEventListener("change", showRef));
+  showRef();
+  const seatNo = document.getElementById("seatno");
+  document.querySelectorAll("input[name=seat]").forEach(i => i.addEventListener("change", () => { if (seatNo) seatNo.textContent = i.value; }));
+  document.getElementById("date").addEventListener("change", e => e.target.form.submit());
+}
+</script>
+{% endif %}
+{% endblock %}

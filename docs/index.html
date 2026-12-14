@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bekur Bus · ticket office demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a counter tool for busy cashiers: big, clear, Amharic first, nothing extra.
+   IDEA: the first bus leaves before dawn (the sunrise logo). The yellow paper ticket and the printed passenger sheet.
+   PICTURE: the 51-seat coach plan is the main picture; the printable passenger list is the second.
+   COLOUR and TYPE: sunrise orange band, white desk, deep ink, ticket yellow; Noto Sans Ethiopic throughout.
+   LAYOUT: orange header with who is logged in, big tabs, one task per screen; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14110f);--ink:light-dark(#1b1714,#f4efe9);--mut:light-dark(#6b625a,#a99f95);--line:light-dark(#e8e1d9,#3a322b);--card:light-dark(#faf6f1,#1f1a16);--sun:light-dark(#e8590c,#ff7a2e);--deep:light-dark(#b8430a,#2a1608);--tick:#ffd23f;--red:light-dark(#c92a2a,#ff6b6b);--ok:light-dark(#2b8a3e,#51cf66);--wait:light-dark(#b07a00,#ffc53d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans Ethiopic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:700}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;font-size:17px;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button.pri{background:var(--sun);border-color:var(--sun);color:#fff}button.ok{background:var(--ok);border-color:var(--ok);color:#fff}button.warn{color:var(--red)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);width:100%}
+:focus-visible{outline:3px solid var(--tick);outline-offset:2px}
+label{display:block;font-size:15px;color:var(--mut);font-weight:600}label>input,label>select{margin-top:4px;color:var(--ink);font-weight:400}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:start;color:var(--mut);font-weight:600;font-size:14px;border-bottom:2px solid var(--line);padding:8px}td{padding:8px;border-bottom:1px solid var(--line)}.num{text-align:end;white-space:nowrap}.nw{white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:600;white-space:nowrap}.pill.paid{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.pending{background:color-mix(in srgb,var(--wait) 20%,transparent);color:var(--wait)}.pill.creq{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}.pill.cancelled{background:var(--line);color:var(--mut)}
+.muted{color:var(--mut)}.note{font-size:14px;color:var(--mut)}.err{color:var(--red);font-weight:600}
+.demo-foot{font-size:14px;color:var(--mut);margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.demo-foot a{color:var(--sun);font-weight:600}.demo-foot button{min-height:36px;font-size:14px;padding:0 12px}
+.empty{padding:28px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{flex:1 1 0;min-width:9em}.seg button.on{background:var(--sun);border-color:var(--sun);color:#fff}
+[hidden]{display:none!important}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}@page{size:A4;margin:12mm}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,var(--deep),var(--sun) 70%,var(--tick));padding:16px}
+.lbox{background:var(--bg);border-radius:20px;padding:26px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.lbox h1{font-size:34px;color:var(--sun)}.lbox form{display:grid;gap:12px;margin-top:16px}
+.sunrise{display:block;margin:0 auto 6px}
+</style>
+<section id="login">
+ <div class="lbox">
+  <svg class="sunrise" width="96" height="52" viewBox="0 0 96 52" aria-hidden="true"><circle cx="48" cy="48" r="26" fill="#ffd23f"/><g stroke="#e8590c" stroke-width="4" stroke-linecap="round"><path d="M48 6v8M14 22l6 5M82 22l-6 5M2 44h10M84 44h10"/></g><rect x="0" y="46" width="96" height="6" fill="#e8590c"/></svg>
+  <h1 style="text-align:center" data-t="brand">በኩር ባስ</h1>
+  <p class="muted" style="text-align:center;margin:4px 0 0" data-t="loginSub"></p>
+  <form id="lform">
+   <label><span data-t="branch"></span><select id="lBranch"></select></label>
+   <label><span data-t="user"></span><select id="lUser"></select></label>
+   <label><span data-t="pw"></span><input type="password" id="lPw" autocomplete="current-password" required></label>
+   <p class="err" id="lErr" role="alert"></p>
+   <button class="pri" type="submit" data-t="login"></button>
+   <button type="button" class="langBtn"></button>
+  </form>
+  <p class="note" data-t="demoPw" style="font-weight:600;color:var(--ink)"></p>
+  <p class="note" data-t="demoNote"></p>
+  <footer class="demo-foot"><span data-t="builtBy"></span> <b>Michael Johnson</b> · Icon Solutions · <a href="https://github.com/BIRUKLOPISO/bekur-bus" target="_blank" rel="noopener" data-t="source"></a> · <button type="button" class="resetDemo" data-t="resetDemo"></button></footer>
+ </div>
+</section>
+
+<style>
+header{background:var(--sun);color:#fff;border-bottom:6px solid var(--tick)}
+.hd{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(26px,4vw,38px)}header .sub{opacity:.92;font-size:15px}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.who button{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;min-height:42px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:16px}nav a{flex:none;color:#fff;text-decoration:none;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:600;background:rgba(255,255,255,.14)}nav a.on{background:var(--bg);color:var(--ink)}
+.badge{display:inline-block;min-width:22px;padding:0 6px;margin-inline-start:6px;border-radius:99px;background:var(--red);color:#fff;font-size:13px;text-align:center}
+.view{display:none}.view.on{display:block}
+</style>
+<div id="app" hidden>
+<header class="band" style="padding-bottom:0">
+ <div class="wrap">
+  <div class="hd">
+   <div><h1 data-t="brand">በኩር ባስ</h1><div class="sub" id="today"></div></div>
+   <div class="who"><span id="whoName"></span><button class="langBtn"></button><button id="logout" data-t="logout"></button></div>
+  </div>
+  <nav id="nav"></nav>
+ </div>
+</header>
+
+<style>
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"a b" "c b";gap:20px 28px;align-items:start}
+.da{grid-area:a}.db{grid-area:b}.dc{grid-area:c}
+@media(max-width:900px){.desk{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c"}}
+.back{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.step{margin-bottom:16px}.step>b{display:block;margin-bottom:6px;font-size:15px;color:var(--mut)}
+.edate{font-size:15px;color:var(--mut);margin-top:4px}
+.coach{margin:0 auto;max-width:340px;background:var(--bg);border:2px solid var(--line);border-radius:44px 44px 14px 14px;padding:16px 14px 14px}
+.cab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:10px}
+.seats{display:grid;grid-template-columns:1fr 1fr .5fr 1fr 1fr;gap:6px}
+.seat{min-height:40px;padding:0;border-radius:9px 9px 5px 5px;font-size:15px;border:1px solid var(--line);background:var(--card)}
+.seat.paid{background:var(--line);color:var(--mut);cursor:not-allowed}.seat.pending{background:color-mix(in srgb,var(--wait) 30%,var(--card));cursor:not-allowed}
+.seat.sel{background:var(--tick);border-color:#c9a000;color:#1b1714}
+.doorgap{grid-column:4/6;font-size:12px;color:var(--mut);display:grid;place-items:center;border:1px dashed var(--line);border-radius:8px}
+.legend{display:flex;gap:14px;justify-content:center;font-size:14px;color:var(--mut);flex-wrap:wrap;margin-top:10px}.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:5px;border:1px solid var(--line)}
+.panel{border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card)}
+.form{display:grid;gap:12px}
+.total{display:flex;justify-content:space-between;align-items:end;padding-top:12px;border-top:1px dashed var(--line)}.total b{font-size:34px;line-height:1}
+.free{font-size:15px;font-weight:600}
+</style>
+<main class="band"><div class="wrap">
+
+<section class="view" id="v-sell">
+ <div class="desk">
+  <div class="da">
+   <div class="step"><b data-t="date"></b><input type="date" id="sDate"><div class="edate" id="sEth"></div></div>
+   <div class="step"><b data-t="route"></b><div class="seg" id="sRoute"></div></div>
+   <div class="step"><b data-t="time"></b><div class="seg" id="sTime"></div></div>
+  </div>
+  <div class="panel dc" id="sForm"></div>
+  <div class="db">
+   <div class="coach"><div class="cab"><span data-t="driver"></span><span id="freeCount" class="free"></span></div><div class="seats" id="seats"></div></div>
+   <div class="legend"><span><i></i><span data-t="free"></span></span><span><i style="background:var(--tick)"></i><span data-t="selected"></span></span><span><i style="background:color-mix(in srgb,var(--wait) 30%,var(--card))"></i><span data-t="pending"></span></span><span><i style="background:var(--line)"></i><span data-t="paid"></span></span></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-pay">
+ <h2 data-t="payTitle"></h2><p class="muted" data-t="payHelp" style="margin:4px 0 14px"></p>
+ <div class="scroll"><table class="stack" id="payTable"></table></div>
+</section>
+
+<section class="view" id="v-tickets">
+ <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-bottom:12px">
+  <label><span data-t="search"></span><input id="tq"></label>
+  <label><span data-t="date"></span><input type="date" id="tDate"></label>
+ </div>
+ <div class="scroll"><table class="stack" id="tTable"></table></div>
+</section>
+
+<section class="view" id="v-cancels">
+ <h2 data-t="cancels"></h2><p class="muted" data-t="cancelHelp" style="margin:4px 0 14px"></p>
+ <div class="scroll"><table class="stack" id="cTable"></table></div>
+</section>
+
+<style>
+.sheet{background:#fff;color:#111;max-width:820px;margin:0 auto;padding:28px 30px;border-radius:6px;box-shadow:0 2px 18px rgba(0,0,0,.14);font-size:13px}
+.sheet h2{font-size:22px}.sheet table{font-size:12px}.sheet th,.sheet td{border:1px solid #bbb;padding:3px 6px;color:#111}.sheet th{background:#f2ede6}
+.sheet .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin:8px 0 12px;font-size:14px}
+.sheet .sum{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:10px;font-weight:600}
+.sheet tr.cr td{background:#fff4f4}.sheet tr.pe td{background:#fff8e1}
+.mbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}
+</style>
+<section class="view" id="v-manifest">
+ <div class="mbar">
+  <label style="width:11em"><span data-t="date"></span><input type="date" id="mDate"></label>
+  <div class="seg" id="mRoute" style="flex:2 1 20em"></div><div class="seg" id="mTime" style="flex:1 1 16em"></div>
+  <button class="pri" id="mPrint" data-t="print"></button>
+ </div>
+ <p class="note" data-t="autoNote"></p>
+ <div id="sheet"></div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 24px}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:14px;padding:14px}.kpi b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.2;white-space:nowrap}.kpi span{font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.rows{display:grid;gap:10px;margin:10px 0 22px}.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center}
+.bar{height:22px;background:var(--card);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--sun);border-radius:6px}
+.log{font-size:14px;max-height:360px;overflow:auto}.log div{padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+<section class="view" id="v-report">
+ <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between"><h2 data-t="report"></h2><label style="width:11em"><span data-t="saleDay"></span><input type="date" id="rDate"></label></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="two"><div><h3 data-t="byBranch"></h3><div class="rows" id="rBranch"></div><h3 data-t="byCashier"></h3><div class="rows" id="rCashier"></div></div>
+ <div id="logCol"><h3 data-t="log"></h3><div class="log" id="rLog"></div></div></div>
+</section>
+
+<section class="view" id="v-settings">
+ <div class="two">
+  <div><h2 data-t="settings"></h2><div class="scroll" style="margin-top:12px"><table class="stack" id="rtTable"></table></div>
+   <h3 style="margin-top:22px" data-t="times"></h3><p id="timesList"></p></div>
+  <form class="panel form" id="rtForm"><h3 data-t="addRoute"></h3>
+   <label><span data-t="from"></span><input id="rfFrom" required></label><label><span data-t="to"></span><input id="rfTo" required></label>
+   <label><span data-t="price"></span><input type="number" id="rfPrice" min="0" value="1700" required></label>
+   <button class="pri" type="submit" data-t="save"></button>
+   <hr style="border:0;border-top:1px solid var(--line);width:100%"><h3 data-t="changePw"></h3>
+   <label><span data-t="user"></span><select id="pwUser"></select></label><label><span data-t="newPw"></span><input id="pwNew" minlength="4"></label>
+   <button type="button" id="pwSave" data-t="save"></button><p class="note" id="pwMsg" role="status"></p>
+  </form>
+ </div>
+</section>
+<p class="note" data-t="demoNote" style="margin-top:28px"></p>
+<footer class="demo-foot"><span data-t="builtBy"></span> <b>Michael Johnson</b> · Icon Solutions · <a href="https://github.com/BIRUKLOPISO/bekur-bus" target="_blank" rel="noopener" data-t="source"></a> · <button type="button" class="resetDemo" data-t="resetDemo"></button></footer>
+</div></main>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(20,12,6,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:9}.modal.on{display:flex}
+.box{background:var(--bg);border-radius:18px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto}
+.stub{background:var(--tick);color:#1b1714;border-radius:14px;padding:18px 20px;position:relative;font-size:15px;animation:out .35s ease-out}
+@keyframes out{from{transform:translateY(-14px);opacity:0}}
+.stub .hdr{display:flex;justify-content:space-between;gap:10px;font-weight:700;border-bottom:2px dashed rgba(0,0,0,.35);padding-bottom:10px;margin-bottom:10px}
+.stub .route{font-size:26px;font-weight:700;line-height:1.2}
+.stub dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:12px 0 0}.stub dt{font-size:12px;opacity:.7}.stub dd{margin:0;font-weight:600}
+.stub .stamp{position:absolute;bottom:14px;right:14px;padding:2px 12px;font-size:20px;font-weight:700;color:#c92a2a;transform:rotate(-10deg);border:4px solid #c92a2a;border-radius:8px;background:rgba(255,255,255,.4)}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:600}.opt input{width:20px;min-height:20px;margin:0}
+.acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;justify-content:flex-end}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
+<div id="printArea"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const stamp=()=>{const n=new Date();return ymd(n)+' '+pad(n.getHours())+':'+pad(n.getMinutes())};
+const KEY='bekur.demo.v1';
+
+const TX={
+loginSub:['የትኬት ቢሮ መግቢያ','Ticket office login'],branch:['ቅርንጫፍ','Branch'],user:['ተጠቃሚ','User'],pw:['የይለፍ ቃል','Password'],login:['ግባ','Log in'],logout:['ውጣ','Log out'],badPw:['የይለፍ ቃሉ ትክክል አይደለም','Wrong password'],
+demoPw:['የሙከራ መግቢያ፦ አቶ ዳዊት (አስተዳዳሪ) = demo-admin ፤ ሰላም፣ ሐና፣ ሜሮን (ገንዘብ ተቀባዮች) = demo123','Demo logins: Ato Dawit (admin) = demo-admin · Selam, Hana, Meron (cashiers) = demo123'],
+sell:['ትኬት ሽያጭ','Sell tickets'],pay:['ክፍያ ማረጋገጫ','Confirm payments'],tickets:['ትኬቶች','Tickets'],cancels:['የስረዛ ጥያቄዎች','Cancellation requests'],manifest:['የተሳፋሪ ዝርዝር (PDF)','Passenger list (PDF)'],report:['ሪፖርት','Report'],settings:['አስተዳዳሪ','Admin'],
+date:['ቀን','Date'],route:['መስመር','Route'],time:['የመነሻ ሰዓት','Departure time'],driver:['ሾፌር','Driver'],door:['በር','Door'],
+free:['ባዶ','Free'],selected:['የተመረጠ','Selected'],pending:['ክፍያ ያልተረጋገጠ','Awaiting payment'],paid:['ተከፍሏል','Paid'],creq:['ስረዛ ተጠይቋል','Cancellation requested'],cancelled:['ተሰርዟል','Cancelled'],
+seat:['ወንበር','Seat'],chooseSeat:['በአውቶቡሱ ካርታ ላይ ወንበር ይምረጡ','Choose a seat on the bus plan'],name:['የተሳፋሪ ሙሉ ስም','Passenger full name'],phone:['ስልክ ቁጥር','Phone number'],
+method:['የክፍያ ዘዴ','Payment method'],cash:['ጥሬ ገንዘብ','Cash'],transfer:['የኦንላይን ዝውውር','Online transfer'],ref:['የዝውውር ማረጋገጫ ቁጥር','Transfer reference number'],
+dupRef:['ይህ የዝውውር ቁጥር ቀደም ብሎ ተመዝግቧል','This reference number has already been used'],issue:['ትኬት ቁረጥ','Issue ticket'],toPay:['የሚከፈል','To pay'],
+departed:['አውቶቡሱ ተነስቷል፤ ሽያጭ ተዘግቷል','The bus has left; sales are closed'],seatsFree:['ባዶ ወንበር','seats free'],
+payTitle:['ያልተረጋገጡ የኦንላይን ክፍያዎች','Unconfirmed online payments'],payHelp:['የባንክ መልዕክት ሲደርስ ቁጥሩን አመሳክረው «ገንዘቡ ገብቷል» ይጫኑ።','When the bank message arrives, match the reference number and press “Money received”.'],
+confirm:['ገንዘቡ ገብቷል','Money received'],amount:['መጠን','Amount'],no:['ቁ.','No.'],passenger:['ተሳፋሪ','Passenger'],status:['ሁኔታ','Status'],soldBy:['የሸጠው','Sold by'],
+search:['በትኬት ቁጥር፣ ስም ወይም ስልክ ፈልግ','Search by ticket no., name or phone'],open:['ክፈት','Open'],reqCancel:['ሰርዝ / ገንዘብ መልስ','Cancel / refund'],reason:['ምክንያት','Reason'],send:['ላክ','Send'],close:['ዝጋ','Close'],
+needAdmin:['ማንኛውም ሰራተኛ መሰረዝ ይችላል፤ ማን እንደሰረዘው ይመዘገባል።','Any staff member can cancel; who did it is recorded.'],
+cancelHelp:['',''],approve:['አጽድቅ','Approve'],reject:['ውድቅ አድርግ','Reject'],requestedBy:['የጠየቀው','Requested by'],
+print:['አትም / PDF አስቀምጥ','Print / Save as PDF'],printTicket:['ትኬቱን አትም','Print ticket'],
+autoNote:['ይህ ዝርዝር ትኬት ሲሸጥ፣ ክፍያ ሲረጋገጥ ወይም ሲሰረዝ ራሱን ያሻሽላል። ድረ-ገጹ ቢቋረጥ በታተመው ዝርዝር መስራት ይቻላል።','This list updates itself whenever a ticket is sold, a payment is confirmed or a ticket is cancelled. If the website goes down, staff can keep working from the printed list.'],
+printBlocked:['በዚህ ቅድመ-እይታ ውስጥ ማተም አይሰራም። ፋይሉን አውርደው በብሮውዘር ሲከፍቱት ይሰራል።','Printing is blocked in this preview. It works when you download the file and open it in a browser.'],
+plTitle:['የተሳፋሪዎች ዝርዝር','Passenger list'],busSeats:['የአውቶቡስ ወንበር','Bus seats'],updated:['መጨረሻ የተሻሻለው','Last updated'],sold:['የተሸጡ','Sold'],income:['ገቢ','Income'],unconfirmed:['ያልተረጋገጠ ክፍያ','Unconfirmed payments'],freeSeats:['ባዶ ወንበሮች','Free seats'],
+saleDay:['የሽያጭ ቀን','Sale day'],ticketsSold:['የተሸጡ ትኬቶች','Tickets sold'],cashIn:['በጥሬ ገንዘብ','Cash'],transferIn:['በዝውውር (የተረጋገጠ)','Transfer (confirmed)'],byBranch:['በቅርንጫፍ','By branch'],byCashier:['በገንዘብ ተቀባይ','By cashier'],log:['የእንቅስቃሴ መዝገብ','Activity log'],
+from:['መነሻ','From'],to:['መድረሻ','To'],price:['ዋጋ','Price'],addRoute:['አዲስ መስመር ጨምር','Add a route'],save:['አስቀምጥ','Save'],times:['የመነሻ ሰዓቶች','Departure times'],changePw:['የይለፍ ቃል ቀይር','Change a password'],newPw:['አዲስ የይለፍ ቃል','New password'],pwSaved:['ተቀይሯል','Changed'],
+none:['ምንም የለም','Nothing here'],birr:['ብር','ETB'],ticket:['ትኬት','Ticket'],issued:['የተቆረጠበት','Issued'],confirmedBy:['ያረጋገጠው','Confirmed by'],
+admin:['አስተዳዳሪ','Administrator'],cashier:['ገንዘብ ተቀባይ','Cashier'],
+a_sold:['ትኬት ሸጠ','sold ticket'],a_conf:['ክፍያ አረጋገጠ','confirmed payment'],a_req:['ስረዛ ጠየቀ','requested cancellation'],a_appr:['ስረዛ አጸደቀ','approved cancellation'],a_rej:['ስረዛ ውድቅ አደረገ','rejected cancellation'],a_login:['ገባ','logged in'],
+brand:['በኩር ባስ','Bekur Bus'],rcpt:['የደረሰኝ ቁጥር','Receipt number'],rcptShort:['ደረሰኝ ቁ.','Receipt no.'],dupRcpt:['ይህ የደረሰኝ ቁጥር ቀደም ብሎ ጥቅም ላይ ውሏል','This receipt number has already been used'],
+cancelOnly:['መሰረዝ ብቻ — ገንዘብ አይመለስም','Cancel only — no refund'],refundOpt:['ተሳፋሪው አይጓዝም — ገንዘብ ይመለሳል','Passenger not travelling — refund'],doCancel:['ትኬቱን ሰርዝ','Cancel the ticket'],refunded:['ተመልሷል','refunded'],refundsOut:['የተመለሰ ገንዘብ','Refunds paid'],net:['የተጣራ ገቢ','Net income'],refundAmt:['ተመላሽ','Refund'],a_can:['ትኬት ሰረዘ','cancelled a ticket'],a_ref:['ሰርዞ ገንዘብ መለሰ','cancelled and refunded'],resetDemo:['የሙከራ መረጃውን ዳግም አስጀምር','Reset demo data'],builtBy:['የተሰራው በ','Built by'],source:['ኮዱን በ GitHub ይመልከቱ','Source code on GitHub'],
+demoNote:['ይህ በብሮውዘር ብቻ የሚሰራ የሙከራ ስሪት ነው፤ መረጃው የናሙና ነው። እውነተኛው ሲስተም በ Django፣ PostgreSQL፣ HTTPS፣ በየሌሊቱ ምትኬ እና በ Telegram ይሰራል።','This is a browser-only demo with sample data. The real system runs on Django and PostgreSQL with HTTPS, nightly backups, PDF passenger lists and Telegram delivery.']
+};
+let lang='am';try{lang=localStorage.getItem(KEY+'.lang')||'am'}catch(e){}
+const t=k=>(TX[k]||[k,k])[lang==='am'?0:1];
+const birr=n=>Math.round(n).toLocaleString('en-US')+' '+t('birr');
+
+const EM=['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜ'];
+const EMen=['Meskerem','Tikimt','Hidar','Tahsas','Tir','Yekatit','Megabit','Miyazya','Ginbot','Sene','Hamle','Nehase','Pagume'];
+function eth(s){const[y,m,d]=s.split('-').map(Number);const j=Date.UTC(y,m-1,d)/864e5+2440588;const r=((j-1723856)%1461+1461)%1461,n=r%365+365*Math.floor(r/1460);
+ const Y=4*Math.floor((j-1723856)/1461)+Math.floor(r/365)-Math.floor(r/1460),M=Math.floor(n/30),D=n%30+1;return lang==='am'?`${EM[M]} ${D} ፣ ${Y} ዓ.ም.`:`${EMen[M]} ${D}, ${Y} E.C.`}
+const greg=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const both=s=>eth(s)+' ('+greg(s)+')';
+function etime(hm){const[h,m]=hm.split(':').map(Number);let e=((h-6)%12+12)%12||12;
+ const part=h<6?['ከሌሊቱ','night']:h<12?['ከጠዋቱ','morning']:h<18?['ከቀኑ','day']:['ከምሽቱ','evening'];
+ return lang==='am'?`${part[0]} ${e}:${pad(m)}`:`${e}:${pad(m)} ${part[1]} (${hm})`}
+const mins=hm=>{const[h,m]=hm.split(':').map(Number);return h*60+m};
+
+const USERS0=[{id:'dawit',name:['አቶ ዳዊት','Ato Dawit'],role:'admin',pw:'demo-admin'},{id:'selam',name:['ሰላም','Selam'],role:'cashier',pw:'demo123'},{id:'hana',name:['ሐና','Hana'],role:'cashier',pw:'demo123'},{id:'meron',name:['ሜሮን','Meron'],role:'cashier',pw:'demo123'}];
+const BRANCHES=[{id:'center',name:['ማዕከል ቅርንጫፍ','Center branch']},{id:'station',name:['መናኸሪያ ቅርንጫፍ','Station branch']}];
+const SEATS=51;
+function sample(){
+ const routes=[{id:'HA',from:['ሆሳእና','Hosanna'],to:['አዲስ አበባ','Addis Ababa'],price:1700,refund:850},{id:'AH',from:['አዲስ አበባ','Addis Ababa'],to:['ሆሳእና','Hosanna'],price:1700,refund:850}];
+ const S={users:USERS0.map(u=>({...u})),routes,times:['04:30','10:00'],tickets:[],log:[],seq:1001};
+ const d=today(),tm=new Date();tm.setDate(tm.getDate()+1);const d2=ymd(tm);
+ const P=[['አበበ ከበደ','0911234567'],['ትዕግስት ኃይሉ','0922345678'],['ሙሉጌታ ታደሰ','0933456789'],['ሰላማዊት ገብሬ','0944567890'],['ዳዊት አለሙ','0912876543'],['ሄለን ተስፋዬ','0923987654'],['ብሩክ ሽፈራው','0934765432'],['መሰረት ደምሴ','0945654321'],['ዮናስ በቀለ','0916543210'],['ቤተልሔም አሰፋ','0927432109']];
+ const mk=(route,date,time,seat,k,pay,st)=>{const u=['selam','hana','meron'][k%3],b=BRANCHES[k%2].id;
+  S.tickets.push({no:S.seq++,route,date,time,seat,name:P[k%P.length][0],phone:P[k%P.length][1],price:1700,pay,ref:pay==='transfer'?'FT26'+(341200+k*37):'',payStatus:st,state:'active',soldBy:u,branch:b,soldAt:d+' 0'+(7+k%3)+':'+pad(k*7%60),confirmedBy:st==='paid'&&pay==='transfer'?'dawit':''});S.tickets[S.tickets.length-1].rcpt=String(48200+S.seq)};
+ [3,4,7,8,11,12,15,16,19,20,23,24].forEach((s,k)=>mk('HA',d2,'10:00',s,k,k%3===1?'transfer':'cash',k===4||k===9?'pending':'paid'));
+ [1,2,5,6,9,10].forEach((s,k)=>mk('AH',d2,'10:00',s,k+2,k%2?'transfer':'cash',k===3?'pending':'paid'));
+ [1,2,3,4,5].forEach((s,k)=>mk('HA',d2,'04:30',s,k+5,'cash','paid'));
+ const c=S.tickets[6];c.state='cancelled';c.cancel={type:'refund',reason:'ተሳፋሪው ጉዞውን ሰርዟል',by:'hana',at:d+' 09:12'};c.refund=850;
+ return S}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.routes)S=sample();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let me=null;try{const s=JSON.parse(sessionStorage.getItem(KEY+'.me'));if(s)me=s}catch(e){}
+const L=a=>Array.isArray(a)?a[lang==='am'?0:1]:a;
+const uname=id=>L(S.users.find(u=>u.id===id)?.name||id);
+const bname=id=>L(BRANCHES.find(b=>b.id===id)?.name||id);
+const R=id=>S.routes.find(r=>r.id===id);
+const rname=id=>{const r=R(id);return r?L(r.from)+' → '+L(r.to):id};
+const isAdmin=()=>me&&S.users.find(u=>u.id===me.u)?.role==='admin';
+const live=x=>x.state!=='cancelled';
+const tripT=(r,d,tm)=>S.tickets.filter(x=>x.route===r&&x.date===d&&x.time===tm&&live(x));
+const departed=(d,tm)=>d<today()||(d===today()&&mins(tm)<=new Date().getHours()*60+new Date().getMinutes());
+const logA=(a,no)=>{S.log.unshift({at:stamp(),u:me.u,b:me.b,a,no});S.log=S.log.slice(0,300)};
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let sel={route:'HA',time:'04:30',seat:null,pay:'cash'},mSel={route:'HA',time:'10:00'};
+
+function applyLang(){document.documentElement.lang=lang;$$('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$$('.langBtn').forEach(b=>b.textContent=lang==='am'?'English':'አማርኛ')}
+
+function loginInit(){$('#lBranch').innerHTML=BRANCHES.map(b=>`<option value="${b.id}">${esc(L(b.name))}</option>`).join('');$('#lUser').innerHTML=S.users.map(u=>`<option value="${u.id}">${esc(L(u.name))} — ${t(u.role)}</option>`).join('')}
+function show(){if(!me){$('#login').hidden=false;$('#app').hidden=true;loginInit();return}
+ $('#login').hidden=true;$('#app').hidden=false;$('#whoName').textContent=uname(me.u)+' · '+bname(me.b);
+ const n=new Date();$('#today').textContent=both(today())+' · '+etime(pad(n.getHours())+':'+pad(n.getMinutes()));
+ const pend=S.tickets.filter(x=>live(x)&&x.payStatus==='pending').length,cr=S.tickets.filter(x=>x.state==='creq').length;
+ const tabs=[['sell'],['pay',pend],['tickets'],['manifest'],['report']].concat(isAdmin()?[['settings']]:[]);
+ $('#nav').innerHTML=tabs.map(([k,b])=>`<a href="#${k}">${t(k)}${b?`<span class="badge">${b}</span>`:''}</a>`).join('');route();renderAll()}
+function route(){let v=location.hash.slice(1);const ok=$$('#nav a').map(a=>a.hash.slice(1));if(!ok.includes(v))v='sell';$$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v))}
+
+function segs(){const rs=S.routes.map(r=>`<button type="button" data-route="${r.id}" class="${sel.route===r.id?'on':''}">${esc(rname(r.id))}</button>`).join('');
+ const ts=S.times.map(x=>`<button type="button" data-time="${x}" class="${sel.time===x?'on':''}">${esc(etime(x))}</button>`).join('');
+ $('#sRoute').innerHTML=rs;$('#sTime').innerHTML=ts;
+ $('#mRoute').innerHTML=S.routes.map(r=>`<button type="button" data-mroute="${r.id}" class="${mSel.route===r.id?'on':''}">${esc(rname(r.id))}</button>`).join('');
+ $('#mTime').innerHTML=S.times.map(x=>`<button type="button" data-mtime="${x}" class="${mSel.time===x?'on':''}">${esc(etime(x))}</button>`).join('')}
+function renderSeats(){const d=$('#sDate').value,tk=tripT(sel.route,d,sel.time),by={};tk.forEach(x=>by[x.seat]=x);const g=departed(d,sel.time);
+ const btn=n=>{const x=by[n],c=x?(x.payStatus==='paid'?'paid':'pending'):sel.seat===n?'sel':'';return`<button type="button" class="seat ${c}" data-seat="${n}" ${x||g?'disabled':''} aria-label="${t('seat')} ${n}">${n}</button>`};
+ let h='';for(let r=0;r<11;r++){const b=r*4;h+=btn(b+1)+btn(b+2)+'<span></span>'+btn(b+3)+btn(b+4)}
+ h+=btn(45)+btn(46)+`<span></span><span class="doorgap">${t('door')}</span>`;h+='<div class="back">';for(let n=47;n<=51;n++)h+=btn(n);h+='</div>';
+ $('#seats').innerHTML=h;$('#freeCount').textContent=(SEATS-tk.length)+' '+t('seatsFree')}
+function renderForm(){const d=$('#sDate').value,r=R(sel.route);$('#sEth').textContent=eth(d)+' · '+greg(d);
+ if(departed(d,sel.time)){$('#sForm').innerHTML=`<p class="empty">${t('departed')}</p>`;return}
+ const keep={c:$('#fRcpt')?.value||'',n:$('#fName')?.value||'',p:$('#fPhone')?.value||'',r:$('#fRef')?.value||''};
+ $('#sForm').innerHTML=`<form id="sale" class="form">
+  <div class="total" style="border:0;padding:0"><div><div class="muted">${t('seat')}</div><b>${sel.seat??'—'}</b></div><div style="text-align:end"><div class="muted">${t('toPay')}</div><b>${birr(r.price)}</b></div></div>
+  ${sel.seat?'':`<p class="note">${t('chooseSeat')}</p>`}
+  <label>${t('rcpt')}<input id="fRcpt" required autocomplete="off" style="font-weight:700"></label>
+  <label>${t('name')}<input id="fName" required autocomplete="off"></label>
+  <label>${t('phone')}<input id="fPhone" type="tel" inputmode="tel" placeholder="09…" required></label>
+  <div><b class="muted" style="font-size:15px">${t('method')}</b><div class="seg" style="margin-top:4px"><button type="button" data-pay="cash" class="${sel.pay==='cash'?'on':''}">${t('cash')}</button><button type="button" data-pay="transfer" class="${sel.pay==='transfer'?'on':''}">${t('transfer')}</button></div></div>
+  ${sel.pay==='transfer'?`<label>${t('ref')}<input id="fRef" required autocomplete="off"></label>`:''}
+  <p class="err" id="fErr" role="alert"></p>
+  <button class="pri" type="submit" ${sel.seat?'':'disabled'}>${t('issue')}</button></form>`;
+ $('#fRcpt').value=keep.c;$('#fName').value=keep.n;$('#fPhone').value=keep.p;if($('#fRef'))$('#fRef').value=keep.r}
+
+function stub(x){const st=x.state==='cancelled'?t('cancelled'):x.state==='creq'?t('creq'):x.payStatus==='pending'?t('pending'):'';
+ return`<div class="stub">${st?`<div class="stamp">${esc(st)}</div>`:''}<div class="hdr"><span>በኩር ባስ</span><span>${t('rcptShort')} ${esc(x.rcpt||x.no)}</span></div>
+ <div class="route">${esc(rname(x.route))}</div><div>${esc(x.name)} · ${esc(x.phone)}</div>
+ <dl><div><dt>${t('date')}</dt><dd>${esc(eth(x.date))}<br><small>${greg(x.date)}</small></dd></div><div><dt>${t('time')}</dt><dd>${esc(etime(x.time))}</dd></div>
+ <div><dt>${t('seat')}</dt><dd style="font-size:26px">${x.seat}</dd></div><div><dt>${t('price')}</dt><dd>${birr(x.price)}</dd></div>
+ <div><dt>${t('method')}</dt><dd>${t(x.pay)}${x.ref?'<br><small>'+esc(x.ref)+'</small>':''}</dd></div><div><dt>${t('status')}</dt><dd>${x.payStatus==='paid'?t('paid'):t('pending')}</dd></div>
+ <div><dt>${t('branch')}</dt><dd>${esc(bname(x.branch))}</dd></div><div><dt>${t('soldBy')}</dt><dd>${esc(uname(x.soldBy))}</dd></div></dl>
+ <div style="font-size:12px;margin-top:10px;opacity:.75">${t('issued')}: ${esc(x.soldAt)}${x.confirmedBy?' · '+t('confirmedBy')+': '+esc(uname(x.confirmedBy)):''}${x.cancel?'<br>'+t('cancelled')+': '+esc(x.cancel.reason)+' · '+esc(uname(x.cancel.by))+(x.refund?' · '+t('refundAmt')+' '+birr(x.refund):''):''}</div></div>`}
+function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on');$('#mbox').querySelector('input,button')?.focus()}
+const close=()=>$('#modal').classList.remove('on');
+const T=no=>S.tickets.find(x=>x.no===no);
+function openTicket(no){const x=T(no);modal(stub(x)+`<div class="acts">${x.payStatus==='pending'&&live(x)?`<button class="ok" data-confirm="${x.no}">${t('confirm')}</button>`:''}${x.state==='active'?`<button class="warn" data-askc="${x.no}">${t('reqCancel')}</button>`:''}<button data-pt="${x.no}">${t('printTicket')}</button><button class="pri" data-close>${t('close')}</button></div><p class="note" id="mMsg"></p>`)}
+function doPrint(html){$('#printArea').innerHTML=html;if(inFrame){const m=$('#mMsg')||$('#pMsg');if(m)m.textContent=t('printBlocked')}try{window.print()}catch(e){}}
+const pill=x=>x.state==='cancelled'?`<span class="pill cancelled">${t('cancelled')}</span>`:x.state==='creq'?`<span class="pill creq">${t('creq')}</span>`:`<span class="pill ${x.payStatus}">${t(x.payStatus)}</span>`;
+
+function renderPay(){const list=S.tickets.filter(x=>live(x)&&x.payStatus==='pending').sort((a,b)=>a.no-b.no);
+ $('#payTable').innerHTML=`<thead><tr><th>${t('rcptShort')}</th><th>${t('ref')}</th><th class="num">${t('amount')}</th><th>${t('passenger')}</th><th>${t('route')}</th><th>${t('date')}</th><th>${t('soldBy')}</th><th></th></tr></thead><tbody>`+
+ (list.length?list.map(x=>`<tr><td class="nw"><b>${esc(x.rcpt||x.no)}</b></td><td><b>${esc(x.ref)}</b></td><td class="num">${birr(x.price)}</td><td>${esc(x.name)}<div class="note">${esc(x.phone)}</div></td><td>${esc(rname(x.route))}<div class="note">${esc(etime(x.time))}</div></td><td>${esc(eth(x.date))}</td><td>${esc(uname(x.soldBy))}<div class="note">${esc(bname(x.branch))}</div></td><td><button class="ok" data-confirm="${x.no}">${t('confirm')}</button></td></tr>`).join(''):`<tr><td colspan="8" class="muted">${t('none')}</td></tr>`)+'</tbody>'}
+function renderTickets(){const q=$('#tq').value.trim().toLowerCase(),d=$('#tDate').value;
+ const list=S.tickets.filter(x=>(!d||x.date===d)&&(!q||String(x.no).includes(q)||(x.rcpt||'').toLowerCase().includes(q)||x.name.toLowerCase().includes(q)||x.phone.includes(q)||(x.ref||'').toLowerCase().includes(q))).sort((a,b)=>b.no-a.no);
+ $('#tTable').innerHTML=`<thead><tr><th>${t('rcptShort')}</th><th>${t('passenger')}</th><th>${t('route')}</th><th>${t('date')}</th><th class="num">${t('seat')}</th><th>${t('method')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>`+
+ (list.length?list.map(x=>`<tr><td class="nw"><b>${esc(x.rcpt||x.no)}</b></td><td>${esc(x.name)}<div class="note">${esc(x.phone)}</div></td><td>${esc(rname(x.route))}<div class="note">${esc(etime(x.time))}</div></td><td class="nw">${esc(eth(x.date))}</td><td class="num">${x.seat}</td><td>${t(x.pay)}</td><td>${pill(x)}</td><td><button data-open="${x.no}">${t('open')}</button></td></tr>`).join(''):`<tr><td colspan="8" class="muted">${t('none')}</td></tr>`)+'</tbody>'}
+function renderCancels(){const list=S.tickets.filter(x=>x.state==='creq');
+ $('#cTable').innerHTML=`<thead><tr><th>${t('rcptShort')}</th><th>${t('passenger')}</th><th>${t('route')}</th><th>${t('reason')}</th><th>${t('requestedBy')}</th><th></th></tr></thead><tbody>`+
+ (list.length?list.map(x=>`<tr><td><b>${x.no}</b></td><td>${esc(x.name)}<div class="note">${t('seat')} ${x.seat} · ${birr(x.price)} · ${t(x.pay)}</div></td><td>${esc(rname(x.route))}<div class="note">${esc(eth(x.date))} · ${esc(etime(x.time))}</div></td><td>${esc(x.cancel.reason)}</td><td>${esc(uname(x.cancel.by))}<div class="note">${esc(x.cancel.at)}</div></td><td class="nw"><button class="ok" data-appr="${x.no}">${t('approve')}</button> <button class="warn" data-rej="${x.no}">${t('reject')}</button></td></tr>`).join(''):`<tr><td colspan="6" class="muted">${t('none')}</td></tr>`)+'</tbody>'}
+
+function sheetHtml(){const d=$('#mDate').value,tk=tripT(mSel.route,d,mSel.time),by={};tk.forEach(x=>by[x.seat]=x);
+ const paid=tk.filter(x=>x.payStatus==='paid'),pend=tk.filter(x=>x.payStatus==='pending');
+ let rows='';for(let n=1;n<=SEATS;n++){const x=by[n];rows+=x?`<tr class="${x.state==='creq'?'cr':x.payStatus==='pending'?'pe':''}"><td>${n}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.rcpt||x.no)}</td><td>${t(x.pay)}${x.ref?' · '+esc(x.ref):''}</td><td>${x.state==='creq'?t('creq'):t(x.payStatus)}</td><td>${esc(bname(x.branch))} / ${esc(uname(x.soldBy))}</td></tr>`:`<tr><td>${n}</td><td colspan="6" style="color:#999">—</td></tr>`}
+ return`<div class="sheet"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>በኩር ባስ — ${t('plTitle')}</h2><b>${esc(rname(mSel.route))}</b></div>
+ <div class="meta"><span>${t('date')}: <b>${esc(both(d))}</b></span><span>${t('time')}: <b>${esc(etime(mSel.time))}</b></span><span>${t('busSeats')}: <b>${SEATS}</b></span></div>
+ <table><thead><tr><th>${t('seat')}</th><th>${t('passenger')}</th><th>${t('phone')}</th><th>${t('rcptShort')}</th><th>${t('method')}</th><th>${t('status')}</th><th>${t('branch')} / ${t('soldBy')}</th></tr></thead><tbody>${rows}</tbody></table>
+ <div class="sum"><span>${t('sold')}: ${tk.length}/${SEATS}</span><span>${t('freeSeats')}: ${SEATS-tk.length}</span><span>${t('paid')}: ${birr(paid.reduce((a,x)=>a+x.price,0))}</span><span>${t('unconfirmed')}: ${pend.length} (${birr(pend.reduce((a,x)=>a+x.price,0))})</span></div>
+ <p style="font-size:11px;color:#666;margin:10px 0 0">${t('updated')}: ${esc(S.updated||stamp())}</p></div>`}
+function renderManifest(){$('#sheet').innerHTML=sheetHtml()+'<p class="note" id="pMsg" style="text-align:center"></p>'}
+
+function rows(items,fmt){const max=Math.max(1,...items.map(i=>i.v));return items.map(i=>`<div class="row"><span>${esc(i.l)}</span><div class="bar"><i style="width:${(i.v/max*100).toFixed(1)}%"></i></div><span class="num">${fmt(i)}</span></div>`).join('')}
+function renderReport(){const d=$('#rDate').value,sold=S.tickets.filter(x=>x.soldAt.startsWith(d)),refs=S.tickets.filter(x=>x.cancel&&x.refund&&x.cancel.at.startsWith(d));
+ const money=(fs,fr)=>{const s=sold.filter(fs),r=refs.filter(fr),cash=s.filter(x=>x.pay==='cash').reduce((a,x)=>a+x.price,0),tr=s.filter(x=>x.pay==='transfer'&&x.payStatus==='paid').reduce((a,x)=>a+x.price,0),rf=r.reduce((a,x)=>a+x.refund,0);return{n:s.length,cash,tr,rf,v:cash+tr-rf}};
+ const all=money(()=>true,()=>true),pe=sold.filter(x=>live(x)&&x.payStatus==='pending');
+ $('#kpis').innerHTML=`<div class="kpi"><b>${all.n}</b><span>${t('ticketsSold')}</span></div><div class="kpi"><b>${birr(all.cash)}</b><span>${t('cashIn')}</span></div><div class="kpi"><b>${birr(all.tr)}</b><span>${t('transferIn')}</span></div><div class="kpi"><b>${birr(all.rf)}</b><span>${t('refundsOut')}</span></div><div class="kpi" style="background:var(--sun);color:#fff"><b>${birr(all.v)}</b><span style="color:#fff">${t('net')}</span></div><div class="kpi"><b>${pe.length} · ${birr(pe.reduce((a,x)=>a+x.price,0))}</b><span>${t('unconfirmed')}</span></div>`;
+ const f=i=>i.n+' · '+birr(i.v);
+ $('#rBranch').innerHTML=rows(BRANCHES.map(b=>({l:L(b.name),...money(x=>x.branch===b.id,x=>x.cancel.branch===b.id)})),f);
+ $('#rCashier').innerHTML=rows(S.users.map(u=>({l:L(u.name),...money(x=>x.soldBy===u.id,x=>x.cancel.by===u.id)})),f);
+ $('#logCol').hidden=!isAdmin();
+ $('#rLog').innerHTML=S.log.length?S.log.slice(0,80).map(e=>`<div><span class="muted">${esc(e.at)}</span> · <b>${esc(uname(e.u))}</b> (${esc(bname(e.b))}) ${t(e.a)}${e.no?' · '+t('rcptShort')+' '+esc(T(e.no)?.rcpt||e.no):''}</div>`).join(''):`<p class="muted">${t('none')}</p>`}
+function renderSettings(){$('#rtTable').innerHTML=`<thead><tr><th>${t('route')}</th><th class="num">${t('price')}</th><th class="num">${t('refundAmt')}</th></tr></thead><tbody>`+S.routes.map(r=>`<tr><td>${esc(rname(r.id))}</td><td class="num"><input type="number" min="0" value="${r.price}" data-price="${r.id}" style="width:7em;text-align:end"></td><td class="num"><input type="number" min="0" value="${r.refund??850}" data-refund="${r.id}" style="width:7em;text-align:end"></td></tr>`).join('')+'</tbody>';
+ $('#timesList').textContent=S.times.map(etime).join('  ·  ');$('#pwUser').innerHTML=S.users.map(u=>`<option value="${u.id}">${esc(L(u.name))}</option>`).join('')}
+
+function renderAll(){applyLang();segs();renderSeats();renderForm();renderPay();renderTickets();renderManifest();renderReport();if(isAdmin())renderSettings()}
+function changed(a,no){S.updated=stamp();logA(a,no);save();show()}
+
+['#sDate','#mDate','#rDate'].forEach(s=>$(s).value=today());$('#sDate').min=today();
+{const tm=new Date();tm.setDate(tm.getDate()+1);const d2=ymd(tm);$('#mDate').value=d2;if(departed(today(),'10:00')){$('#sDate').value=d2;sel.time='04:30'}else if(departed(today(),'04:30'))sel.time='10:00'}
+applyLang();show();
+addEventListener('hashchange',route);
+setInterval(()=>{if(me){const n=new Date();$('#today').textContent=both(today())+' · '+etime(pad(n.getHours())+':'+pad(n.getMinutes()))}},30000);
+
+$('#lform').addEventListener('submit',e=>{e.preventDefault();const u=S.users.find(x=>x.id===$('#lUser').value);if(!u||u.pw!==$('#lPw').value){$('#lErr').textContent=t('badPw');return}
+ me={u:u.id,b:$('#lBranch').value};try{sessionStorage.setItem(KEY+'.me',JSON.stringify(me))}catch(e){}$('#lPw').value='';$('#lErr').textContent='';logA('a_login');save();location.hash='#sell';show()});
+$('#logout').addEventListener('click',()=>{me=null;try{sessionStorage.removeItem(KEY+'.me')}catch(e){}show()});
+['#sDate'].forEach(s=>$(s).addEventListener('change',()=>{sel.seat=null;renderSeats();renderForm()}));
+$('#mDate').addEventListener('change',renderManifest);$('#rDate').addEventListener('change',renderReport);
+['#tq','#tDate'].forEach(s=>$(s).addEventListener('input',renderTickets));
+$('#mPrint').addEventListener('click',()=>doPrint(sheetHtml()));
+
+document.addEventListener('click',e=>{if(e.target.id==='modal'){close();return}const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(b.classList.contains('resetDemo')){try{localStorage.removeItem(KEY)}catch(e){}S=sample();save();sel.seat=null;if(me)show();else loginInit();return}
+ if(b.classList.contains('langBtn')){lang=lang==='am'?'en':'am';try{localStorage.setItem(KEY+'.lang',lang)}catch(e){}applyLang();if(me)show();else loginInit();return}
+ if(D.route){sel.route=D.route;sel.seat=null;segs();renderSeats();renderForm()}
+ else if(D.time){sel.time=D.time;sel.seat=null;segs();renderSeats();renderForm()}
+ else if(D.mroute){mSel.route=D.mroute;$$('#mRoute button').forEach(x=>x.classList.toggle('on',x===b));renderManifest()}
+ else if(D.mtime){mSel.time=D.mtime;$$('#mTime button').forEach(x=>x.classList.toggle('on',x===b));renderManifest()}
+ else if(D.seat){sel.seat=Number(D.seat);renderSeats();renderForm()}
+ else if(D.pay){sel.pay=D.pay;renderForm()}
+ else if(D.open)openTicket(Number(D.open));
+ else if(D.pt){doPrint(stub(T(Number(D.pt))))}
+ else if(D.confirm){const x=T(Number(D.confirm));x.payStatus='paid';x.confirmedBy=me.u;x.confirmedAt=stamp();const open=$('#modal').classList.contains('on');changed('a_conf',x.no);if(open)openTicket(x.no)}
+ else if(D.askc){const x=T(Number(D.askc)),canRefund=x.payStatus==='paid',amt=R(x.route).refund??850;
+  modal(`<h2>${t('reqCancel')} — ${esc(x.rcpt||x.no)}</h2><p>${esc(x.name)} · ${t('seat')} ${x.seat} · ${esc(rname(x.route))}</p>
+  <form id="cform" class="form" data-no="${x.no}">
+   <label class="opt"><input type="radio" name="ctype" value="cancel" checked> ${t('cancelOnly')}</label>
+   <label class="opt" style="${canRefund?'':'opacity:.5'}"><input type="radio" name="ctype" value="refund" ${canRefund?'':'disabled'}> ${t('refundOpt')} (${birr(amt)})</label>
+   <label>${t('reason')}<input id="cReason" required></label><p class="note">${t('needAdmin')}</p>
+   <div class="acts"><button type="button" data-close>${t('close')}</button><button class="pri" type="submit" style="background:var(--red);border-color:var(--red)">${t('doCancel')}</button></div></form>`)}
+ else if('close' in D)close();
+ else if(b.id==='pwSave'){const u=S.users.find(x=>x.id===$('#pwUser').value),v=$('#pwNew').value;if(v.length<4)return;u.pw=v;save();$('#pwNew').value='';$('#pwMsg').textContent=t('pwSaved')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('change',e=>{const id=e.target.dataset.price,rid=e.target.dataset.refund;if(id&&isAdmin()){R(id).price=Math.max(0,Number(e.target.value)||0);save();renderForm()}if(rid&&isAdmin()){R(rid).refund=Math.max(0,Number(e.target.value)||0);save()}});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='sale'){e.preventDefault();const d=$('#sDate').value,ref=($('#fRef')?.value||'').trim();
+  if(!sel.seat||tripT(sel.route,d,sel.time).some(x=>x.seat===sel.seat))return;
+  const rc=$('#fRcpt').value.trim().toUpperCase();
+  if(S.tickets.some(x=>(x.rcpt||'').toUpperCase()===rc)){$('#fErr').textContent=t('dupRcpt');return}
+  if(sel.pay==='transfer'&&S.tickets.some(x=>live(x)&&x.ref&&x.ref.toLowerCase()===ref.toLowerCase())){$('#fErr').textContent=t('dupRef');return}
+  const x={no:S.seq++,rcpt:rc,route:sel.route,date:d,time:sel.time,seat:sel.seat,name:$('#fName').value.trim(),phone:$('#fPhone').value.trim(),price:R(sel.route).price,pay:sel.pay,ref:sel.pay==='transfer'?ref:'',payStatus:sel.pay==='cash'?'paid':'pending',state:'active',soldBy:me.u,branch:me.b,soldAt:stamp(),confirmedBy:''};
+  S.tickets.push(x);sel.seat=null;$('#fRcpt').value='';$('#fName').value='';$('#fPhone').value='';if($('#fRef'))$('#fRef').value='';changed('a_sold',x.no);openTicket(x.no)}
+ if(e.target.id==='cform'){e.preventDefault();const x=T(Number(e.target.dataset.no)),type=(e.target.querySelector('input[name=ctype]:checked')||{}).value||'cancel';
+  x.state='cancelled';x.cancel={type,reason:$('#cReason').value.trim(),by:me.u,at:stamp(),branch:me.b};x.refund=type==='refund'?(R(x.route).refund??850):0;changed(type==='refund'?'a_ref':'a_can',x.no);openTicket(x.no)}
+ if(e.target.id==='rtForm'){e.preventDefault();const f=$('#rfFrom').value.trim(),to=$('#rfTo').value.trim();S.routes.push({id:'R'+Date.now(),from:[f,f],to:[to,to],price:Number($('#rfPrice').value)});$('#rfFrom').value=$('#rfTo').value='';save();renderAll()}
+});
+}
+</script>
+</body>
+</html>

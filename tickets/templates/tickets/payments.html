@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block title %}{% tr "ክፍያ ማረጋገጫ" %} · {% tr "በኩር ባስ" %}{% endblock %}
+{% block content %}
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:start;color:var(--mut);font-weight:600;font-size:14px;border-bottom:2px solid var(--line);padding:8px}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.num{text-align:end;white-space:nowrap}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff;white-space:nowrap}
+.search{display:flex;gap:8px;max-width:520px;margin:12px 0 18px}
+@media(max-width:700px){thead{display:none}tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 0}.num{text-align:start}}
+</style>
+
+<h2 style="margin:0">{% tr "ያልተረጋገጡ የኦንላይን ክፍያዎች" %}</h2>
+<p class="note" style="margin:4px 0 0">{% tr "የባንክ መልዕክት ሲደርስ የዝውውር ቁጥሩንና መጠኑን አመሳክረው «ገንዘቡ ገብቷል» ይጫኑ።" %}</p>
+
+<form method="get" class="search">
+  <input name="q" value="{{ q }}" placeholder="{% tr "በዝውውር ቁጥር፣ ስልክ ወይም ስም ፈልግ" %}">
+  <button type="submit">{% tr "ፈልግ" %}</button>
+</form>
+
+{% if tickets %}
+<table>
+  <thead><tr><th>{% tr "ደረሰኝ ቁ" %}.</th><th>{% tr "የዝውውር ቁጥር" %}</th><th class="num">{% tr "መጠን" %}</th><th>{% tr "ተሳፋሪ" %}</th><th>{% tr "ጉዞ" %}</th><th>{% tr "የሸጠው" %}</th><th></th></tr></thead>
+  <tbody>
+  {% for t in tickets %}
+  <tr>
+    <td><a href="{% url 'ticket_detail' t.id %}"><b>{{ t.receipt_label }}</b></a></td>
+    <td><b>{{ t.transfer_reference }}</b></td>
+    <td class="num">{{ t.price|birr:lang }}</td>
+    <td>{{ t.passenger_name }}<div class="note">{{ t.phone }}</div></td>
+    <td>{{ t.route|routename:lang }}<div class="note">{{ t.travel_date|ethdate:lang }} · {{ t.departure|deplabel:lang }} · {% tr "ወንበር" %} {{ t.seat }}</div></td>
+    <td>{{ t.sold_by|staffname:lang }}<div class="note">{{ t.branch|bname:lang }}</div></td>
+    <td>
+      <form method="post" action="{% url 'confirm_payment' t.id %}" style="margin:0">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="ok" type="submit">{% tr "ገንዘቡ ገብቷል" %}</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note" style="padding:24px;text-align:center;border:2px dashed var(--line);border-radius:14px">{% if q %}«{{ q }}» {% tr "አልተገኘም።" %}{% else %}{% tr "ያልተረጋገጠ ክፍያ የለም።" %}{% endif %}</p>
+{% endif %}
+{% endblock %}

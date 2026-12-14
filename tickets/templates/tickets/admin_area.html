@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block title %}{% tr "የአስተዳዳሪ ገጽ" %} · {% tr "በኩር ባስ" %}{% endblock %}
+{% block content %}
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.top form{display:flex;gap:8px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 26px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.2;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.net{background:var(--sun);color:#fff}.kpi.net span{color:#fff}
+.kpi.warn b{color:#8a6100}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:6px}
+th{text-align:start;color:var(--mut);font-weight:600;font-size:14px;border-bottom:2px solid var(--line);padding:8px}
+td{padding:8px;border-bottom:1px solid var(--line)}
+.num{text-align:end;white-space:nowrap}
+tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.scroll{overflow-x:auto}
+h3{margin:26px 0 6px}
+.log{font-size:14px}
+.prices input{max-width:9em;text-align:end}
+</style>
+
+<div class="top">
+  <h2 style="margin:0">{% tr "የአስተዳዳሪ ገጽ" %} · {{ day|ethdate:lang }} <span class="note">({{ day|date:"d M Y" }})</span></h2>
+  <form method="get">
+    <label style="margin:0">{% tr "ቀን" %}<input type="date" name="date" value="{{ day|date:'Y-m-d' }}"></label>
+    <button type="submit">{% tr "አሳይ" %}</button>
+  </form>
+</div>
+
+<h3>{% tr "የእንቅስቃሴ መዝገብ" %}</h3>
+{% if logs %}
+<div class="scroll"><table class="log">
+  <thead><tr><th>{% tr "ሰዓት" %}</th><th>{% tr "ሰራተኛ" %}</th><th>{% tr "ቅርንጫፍ" %}</th><th>{% tr "ተግባር" %}</th><th>{% tr "ደረሰኝ" %}</th></tr></thead>
+  <tbody>
+  {% for l in logs %}
+    <tr><td class="num" style="text-align:start">{{ l.created_at|date:"H:i" }}</td><td>{{ l.user|staffname:lang }}</td><td>{{ l.branch|bname:lang }}</td><td>{{ l.action|actionlabel:lang }}</td>
+      <td>{% if l.ticket %}<a href="{% url 'ticket_detail' l.ticket.id %}">{{ l.ticket.receipt_label }}</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="note">{% tr "በዚህ ቀን ምንም እንቅስቃሴ የለም።" %}</p>
+{% endif %}
+
+<h3>{% tr "መስመርና ዋጋ" %}</h3>
+<form method="post" class="panel prices">
+  {% csrf_token %}
+  <div class="scroll"><table>
+    <thead><tr><th>{% tr "መስመር" %}</th><th>{% tr "የትኬት ዋጋ (ብር)" %}</th><th>{% tr "ተመላሽ (ብር)" %}</th></tr></thead>
+    <tbody>
+    {% for r in routes %}
+      <tr><td>{{ r|routename:lang }}</td>
+        <td><input type="number" min="0" step="1" name="price_{{ r.id }}" value="{{ r.price|floatformat:"0u" }}"></td>
+        <td><input type="number" min="0" step="1" name="refund_{{ r.id }}" value="{{ r.refund_amount|floatformat:"0u" }}"></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note">{% tr "አዲስ ዋጋ ለሚቀጥሉት ሽያጮች ብቻ ይሰራል። የተሸጡ ትኬቶች አይቀየሩም።" %}</p>
+  <button class="pri" type="submit">{% tr "አስቀምጥ" %}</button>
+</form>
+{% endblock %}

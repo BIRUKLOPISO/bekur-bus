@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load bekur %}
+{% block content %}
+<div class="panel" style="max-width:420px;margin:24px auto">
+  <h2 style="margin-top:0">{% tr "ቅርንጫፍ ይምረጡ" %}</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>{% tr "ቅርንጫፍ" %}
+      <select name="branch" required>
+        {% for b in branches %}<option value="{{ b.id }}">{{ b|bname:lang }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="pri" type="submit" style="width:100%">{% tr "ቀጥል" %}</button>
+  </form>
+</div>
+{% endblock %}

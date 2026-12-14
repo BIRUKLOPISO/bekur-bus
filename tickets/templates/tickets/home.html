@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>እንኳን ደህና መጡ፣ {{ profile.display_name_am|default:user.username }}</h2>
+<p>ቅርንጫፍ፦ <b>{{ current_branch.name_am }}</b></p>
+<p>ሚና፦ <b>{% if is_admin %}አስተዳዳሪ{% else %}ገንዘብ ተቀባይ{% endif %}</b></p>
+<p class="note">የትኬት ሽያጭ ገጽ በደረጃ 3 ይዘጋጃል።</p>
+{% endblock %}
